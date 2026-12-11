@@ -1,0 +1,84 @@
+name: Reassembler et publier Quantum Desktop v1.0.1
+
+on:
+  workflow_dispatch:
+    inputs:
+      installers:
+        description: "Installeurs à traiter (séparés par des espaces, ou all)"
+        required: true
+        default: "all"
+
+permissions:
+  contents: write
+
+jobs:
+  reassemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le manifeste des parties
+        uses: actions/checkout@v4
+
+      - name: Télécharger et réassembler les installeurs demandés
+        run: |
+          set -euo pipefail
+          mkdir -p work && cd work
+          want="${{ inputs.installers }}"
+          current=""
+          while IFS= read -r line; do
+            case "$line" in
+              "### "*)
+                current="${line#\#\#\# }"
+                ;;
+              *" https://muse.ai/files/"*)
+                if [ "$want" = "all" ] || echo " $want " | grep -q " $current "; then
+                  name="${line%% *}"
+                  url="${line#* }"
+                  echo "Téléchargement $name"
+                  curl -fL --retry 5 --retry-delay 5 -o "$name" "$url"
+                fi
+                ;;
+            esac
+          done < ../manifest-parts.txt
+          for f in Quantum-1.0.1-win-x64.msi Quantum-1.0.1-win-x64.zip Quantum-1.0.1-mac-arm64.zip Quantum-1.0.1-mac-x64.zip Quantum-1.0.1-linux-x86_64.AppImage Quantum-1.0.1-linux-amd64.deb; do
+            if [ "$want" = "all" ] || echo " $want " | grep -q " $f "; then
+              cat "$f".part* > "$f"
+              rm "$f".part*
+            fi
+          done
+          ls -l
+
+      - name: Vérifier les empreintes SHA-256
+        working-directory: work
+        run: |
+          set -euo pipefail
+          cat > expected-all.txt <<'EOF'
+          a05bd0f7fdda9108c0e1c5a56118484f2b9bcc2f04e7be6696f9a0f9cfdd3383  Quantum-1.0.1-win-x64.msi
+          5e97fa12f38c86aa6287aaa0e6187386a5350a3956aaa7681d962e379c3ee8bf  Quantum-1.0.1-win-x64.zip
+          ce4e599069c9dc4e2d5246d67245e53e9addfb71c84e22ea789dec24dccd60b7  Quantum-1.0.1-mac-arm64.zip
+          2c2a073f9e13506bf70e3eb646353d8145184774f98969a5dc391447d94a5d83  Quantum-1.0.1-mac-x64.zip
+          460a03614910f69af50a30191f85483791ca72abba39c5953dc04af77154c202  Quantum-1.0.1-linux-x86_64.AppImage
+          a2a0b6071bb0a28ef6eedccd500f6648987f23cf8b9c3571d117181c8c8796bd  Quantum-1.0.1-linux-amd64.deb
+          EOF
+          want="${{ inputs.installers }}"
+          : > expected.txt
+          while read -r hash file; do
+            if [ "$want" = "all" ] || echo " $want " | grep -q " $file "; then
+              echo "$hash  $file" >> expected.txt
+            fi
+          done < expected-all.txt
+          sha256sum -c expected.txt
+
+      - name: Publier les assets dans la release v1.0.1
+        working-directory: work
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          want="${{ inputs.installers }}"
+          for f in Quantum-1.0.1-win-x64.msi Quantum-1.0.1-win-x64.zip Quantum-1.0.1-mac-arm64.zip Quantum-1.0.1-mac-x64.zip Quantum-1.0.1-linux-x86_64.AppImage Quantum-1.0.1-linux-amd64.deb; do
+            if [ "$want" = "all" ] || echo " $want " | grep -q " $f "; then
+              echo "Téléversement $f"
+              gh release upload v1.0.1 "$f" --clobber
+            fi
+          done
+          gh release view v1.0.1 --json assets -q '.assets[] | .name + " " + (.size|tostring)'
