@@ -11,8 +11,13 @@ Installeurs publics Quantum. Page officielle : https://quantum-optimus.lovable.a
   macOS (Apple Silicon et Intel) et Linux (AppImage, .deb), ~1,44 à 1,83 Go,
   harness DeepSeek complet embarqué. Windows et macOS restent en 1.0.1
   en attendant une 1.0.2 pour ces plateformes.
+- **Quantum Search Android 0.3.0 build 93, release signée**
+  (`quantum-search-android-0.3.0-93-release`, 2026-12-17) — premier APK
+  release signé avec la clé privée du projet, code minifié, non débogable.
+  ⚠️ Nouvelle signature : exporter la sauvegarde QSYNC1, désinstaller
+  l'ancienne version, installer celle-ci, puis restaurer la sauvegarde.
 - **Quantum Search Android 0.3.0 build 68** (`quantum-search-android-0.3.0-68`) —
-  APK du navigateur mobile Quantum Search.
+  ancien APK debug, remplacé par le build 93 release ci-dessus.
 - **Quantum Navigateur Partagé v1.0.0** (`navigateur-partage-1.0.0`) —
   clients ordinateur (Windows, macOS, Linux) du navigateur local partagé.
 
